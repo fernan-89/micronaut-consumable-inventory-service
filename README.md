@@ -53,6 +53,12 @@ Do not put personal data in a movement's `reason`: it is stored in the item's hi
 | `ERR-VALIDATION-00400` | 400 | Payload/header/identifier validation failure (bad SKU, non-positive quantity, missing adjustment reason...) |
 | `ERR-INTERNAL-00500` | 500 | Unexpected technical failure |
 
+## Shared code
+
+The RFC 7807 error answers (`GlobalExceptionHandler`) and the Hash Token Registry client come from
+`micronaut-thinklab-service-kit` (its ADR-006). The HTTP status of a business error is the last three digits of its
+code, so a new exception needs no mapping here.
+
 ## License
 
 Licensed under the [PolyForm Strict License 1.0.0](LICENSE): you may read and use this software for noncommercial purposes only. Modifying it, creating derivative works, redistributing it and any commercial use are not permitted without a separate written license. This software is not open source.
