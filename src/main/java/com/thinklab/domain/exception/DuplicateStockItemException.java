@@ -1,5 +1,7 @@
 package com.thinklab.domain.exception;
 
+import com.thinklab.kit.domain.BusinessException;
+
 /**
  * Domain Exception: Thrown when an StockItem is initiated with a SKU that already exists
  * within the same organisation.
