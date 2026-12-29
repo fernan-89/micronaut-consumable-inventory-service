@@ -4,7 +4,6 @@ import com.mongodb.client.model.Filters;
 import com.mongodb.client.model.PushOptions;
 import com.mongodb.client.model.Sorts;
 import com.mongodb.client.model.Updates;
-import com.mongodb.reactivestreams.client.MongoClient;
 import com.mongodb.reactivestreams.client.MongoCollection;
 import com.thinklab.domain.exception.DuplicateStockItemException;
 import com.thinklab.domain.exception.InvalidStockItemStatusException;
@@ -16,7 +15,8 @@ import com.thinklab.domain.repository.StockItemRepository;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.StockEntryDocument;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.StockItemDocument;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.StockItemDocument.StockItemPersistenceMapper;
-import io.micronaut.context.annotation.Property;
+import com.thinklab.kit.data.MongoFailures;
+import com.thinklab.kit.data.ServiceDatabase;
 import jakarta.inject.Singleton;
 import org.bson.Document;
 import org.bson.conversions.Bson;
@@ -39,24 +39,22 @@ import java.util.UUID;
 @Singleton
 public class StockItemMongoRepositoryAdapter implements StockItemRepository {
 
-    private final MongoClient mongoClient;
-    private final String database;
+    static final String COLLECTION_NAME = "stock_items";
+    private final ServiceDatabase database;
 
-    public StockItemMongoRepositoryAdapter(MongoClient mongoClient, @Property(name = "mongodb.uri") String mongoUri) {
-        this.mongoClient = mongoClient;
-        this.database = MongoSupport.database(mongoUri);
+    public StockItemMongoRepositoryAdapter(ServiceDatabase database) {
+        this.database = database;
     }
 
     private MongoCollection<StockItemDocument> collection() {
-        return mongoClient.getDatabase(database).getCollection(MongoSupport.COLLECTION, StockItemDocument.class)
-                .withCodecRegistry(MongoSupport.POJO_CODEC_REGISTRY);
+        return database.collection(COLLECTION_NAME, StockItemDocument.class);
     }
 
     @Override
     public Mono<StockItem> create(StockItem item) {
         return Mono.from(collection().insertOne(StockItemPersistenceMapper.toDocument(item)))
                 .map(result -> item)
-                .onErrorMap(e -> MongoSupport.isDuplicateOn(e, StockIndexInitializer.SKU_INDEX),
+                .onErrorMap(e -> MongoFailures.isDuplicateKey(e, StockItemIndexes.SKU),
                         e -> new DuplicateStockItemException("Organisation " + item.getOrganisationId() + " already has a stock item with SKU " + item.getSku() + "."));
     }
 

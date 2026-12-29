@@ -17,6 +17,7 @@ import com.thinklab.domain.model.StockItem;
 import com.thinklab.domain.model.StockItem.StockStatus;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.StockItemDocument;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.StockItemDocument.StockItemPersistenceMapper;
+import com.thinklab.kit.data.ServiceDatabase;
 import org.bson.BsonDocument;
 import org.bson.BsonObjectId;
 import org.bson.codecs.configuration.CodecRegistries;
@@ -69,7 +70,7 @@ class StockItemMongoRepositoryAdapterTest {
         when(mongoClient.getDatabase("stock_db")).thenReturn(mongoDatabase);
         when(mongoDatabase.getCollection("stock_items", StockItemDocument.class)).thenReturn(collection);
         when(collection.withCodecRegistry(any())).thenReturn(collection);
-        adapter = new StockItemMongoRepositoryAdapter(mongoClient, "mongodb://localhost:27017/stock_db");
+        adapter = new StockItemMongoRepositoryAdapter(new ServiceDatabase(mongoClient, "mongodb://localhost:27017/stock_db"));
         item = StockItem.createNew(id, tenant, "TONER", "Toner", "unit", 2, 10, "clerk");
     }
 
