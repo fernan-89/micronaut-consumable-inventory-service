@@ -1,5 +1,7 @@
 package com.thinklab.infrastructure.adapter.out.persistence;
 
+import com.thinklab.kit.page.Page;
+import com.thinklab.kit.page.PageRequest;
 import com.thinklab.kit.test.Containers;
 import com.thinklab.application.dto.request.InitiateStockItemRequest;
 import com.thinklab.application.dto.response.StockItemResponse;
@@ -158,11 +160,11 @@ class StockPersistenceIT implements TestPropertyProvider {
         control.discontinue(gone.id(), org, EXECUTOR).block();
         register(UUID.randomUUID(), "OTHER-TENANT", 9, 0);
 
-        List<String> low = retrieve.lowStock(org).map(StockItemResponse::sku).collectList().block();
+        List<String> low = retrieve.lowStock(org, PageRequest.first()).flatMapIterable(Page::items).map(StockItemResponse::sku).collectList().block();
 
         assertEquals(List.of("AT-LEVEL", "EMPTY"), low);
-        assertEquals(List.of("EMPTY"), retrieve.all(org, null, "empty").map(StockItemResponse::sku).collectList().block());
-        assertEquals(List.of("RETIRED"), retrieve.all(org, com.thinklab.domain.model.StockItem.StockStatus.DISCONTINUED, null).map(StockItemResponse::sku).collectList().block());
+        assertEquals(List.of("EMPTY"), retrieve.all(org, null, "empty", PageRequest.first()).flatMapIterable(Page::items).map(StockItemResponse::sku).collectList().block());
+        assertEquals(List.of("RETIRED"), retrieve.all(org, com.thinklab.domain.model.StockItem.StockStatus.DISCONTINUED, null, PageRequest.first()).flatMapIterable(Page::items).map(StockItemResponse::sku).collectList().block());
     }
 
     @Test
@@ -185,5 +187,26 @@ class StockPersistenceIT implements TestPropertyProvider {
         assertThrows(com.thinklab.domain.exception.InvalidStockItemStatusException.class, () -> move.receive(item.id(), org, 1, null, EXECUTOR).block());
         assertEquals(false, repository.applyDelta(item.id(), 1, new StockEntry(Instant.now(), "RECEIVED", EXECUTOR, 1, 1, "late")).block());
         assertThrows(StockItemNotFoundException.class, () -> retrieve.byId(item.id(), UUID.randomUUID()).block());
+    }
+
+    @Test
+    @DisplayName("both lists come in parts, by SKU: an item registered in between repeats nothing and leaves nothing out")
+    void inParts() {
+        UUID org = UUID.randomUUID();
+        for (String sku : List.of("C", "A", "E", "B", "D")) {
+            register(org, sku, 5, 1);
+        }
+
+        Page<StockItem> first = repository.findAll(org, null, null, PageRequest.of(2, null)).block();
+        register(org, "A2", 5, 1);
+        Page<StockItem> rest = repository.findAll(org, null, null, PageRequest.of(5, first.next())).block();
+        Page<StockItem> low = repository.findLowStock(org, PageRequest.of(2, null)).block();
+        Page<StockItem> lowRest = repository.findLowStock(org, PageRequest.of(5, low.next())).block();
+
+        assertEquals(List.of("A", "B"), first.items().stream().map(StockItem::getSku).toList());
+        assertEquals(List.of("C", "D", "E"), rest.items().stream().map(StockItem::getSku).toList());
+        assertNull(rest.next());
+        assertEquals(List.of("A", "A2"), low.items().stream().map(StockItem::getSku).toList());
+        assertEquals(List.of("B", "C", "D", "E"), lowRest.items().stream().map(StockItem::getSku).toList());
     }
 }

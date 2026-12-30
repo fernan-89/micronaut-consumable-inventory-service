@@ -3,7 +3,8 @@ package com.thinklab.domain.repository;
 import com.thinklab.domain.model.StockEntry;
 import com.thinklab.domain.model.StockItem;
 import com.thinklab.domain.model.StockItem.StockStatus;
-import reactor.core.publisher.Flux;
+import com.thinklab.kit.page.Page;
+import com.thinklab.kit.page.PageRequest;
 import reactor.core.publisher.Mono;
 
 import java.util.UUID;
@@ -22,11 +23,17 @@ public interface StockItemRepository {
 
     Mono<StockItem> findById(UUID id, UUID organisationId);
 
-    /** The organisation's items by SKU, optionally only one status and/or one exact SKU. */
-    Flux<StockItem> findAll(UUID organisationId, StockStatus status, String sku);
+    /**
+     * The organisation's items by SKU, optionally only one status and/or one exact SKU.
+     * One part of the list, without the history of each.
+     */
+    Mono<Page<StockItem>> findAll(UUID organisationId, StockStatus status, String sku, PageRequest part);
 
-    /** ACTIVE items whose quantity on hand is at or below their reorder level. */
-    Flux<StockItem> findLowStock(UUID organisationId);
+    /**
+     * ACTIVE items whose quantity on hand is at or below their reorder level.
+     * One part of the list, by SKU, without the history of each.
+     */
+    Mono<Page<StockItem>> findLowStock(UUID organisationId, PageRequest part);
 
     /**
      * Adds {@code delta} (negative to issue) to the quantity on hand and appends the entry, only if the item is ACTIVE and, for a

@@ -12,7 +12,10 @@ import com.thinklab.application.usecase.MoveStockUseCase;
 import com.thinklab.application.usecase.RetrieveStockItemUseCase;
 import com.thinklab.application.usecase.UpdateStockItemUseCase;
 import com.thinklab.domain.model.StockItem.StockStatus;
+import com.thinklab.kit.page.PageRequest;
+import com.thinklab.kit.web.PageResponse;
 import io.micronaut.core.annotation.Nullable;
+import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.annotation.Body;
 import io.micronaut.http.annotation.Controller;
@@ -81,21 +84,29 @@ public class StockItemController {
         return retrieveStockItemUseCase.byId(id, UUID.fromString(tenantId)).map(HttpResponse::ok);
     }
 
-    /** Behavior Qualifier: {@code retrieve} (collection). The tenant's items by SKU, optionally by status or exact SKU. */
+    /**
+     * Behavior Qualifier: {@code retrieve} (collection). The tenant's items by SKU, optionally by status or exact SKU. It comes {@code limit} at
+     * a time (100, at most 500), with the next part in the {@code Link} header (kit ADR-018).
+     */
     @Get("/retrieve")
-    public Mono<List<StockItemResponse>> retrieveAll(@Header(TENANT_HEADER) @NotBlank String tenantId,
-                                                     @QueryValue @Nullable StockStatus status, @QueryValue @Nullable String sku) {
+    public Mono<HttpResponse<List<StockItemResponse>>> retrieveAll(HttpRequest<?> request, @Header(TENANT_HEADER) @NotBlank String tenantId,
+                                                                   @QueryValue @Nullable StockStatus status, @QueryValue @Nullable String sku,
+                                                                   @QueryValue @Nullable Integer limit, @QueryValue @Nullable String cursor) {
         log.info("[ACTION: RETRIEVE_STOCK_ITEMS] Received request to list stock items for organisation: {} status: {} sku: {}", tenantId, status, sku);
 
-        return Mono.defer(() -> retrieveStockItemUseCase.all(UUID.fromString(tenantId), status, sku).collectList());
+        return Mono.defer(() -> retrieveStockItemUseCase.all(UUID.fromString(tenantId), status, sku, PageRequest.of(limit, cursor))).map(page -> PageResponse.of(request, page));
     }
 
-    /** Behavior Qualifier: {@code low-stock/retrieve}. ACTIVE items at or below their reorder level. */
+    /**
+     * Behavior Qualifier: {@code low-stock/retrieve}. ACTIVE items at or below their reorder level. By SKU, {@code limit} at a time (100, at
+     * most 500), with the next part in the {@code Link} header (kit ADR-018).
+     */
     @Get("/low-stock/retrieve")
-    public Mono<List<StockItemResponse>> retrieveLowStock(@Header(TENANT_HEADER) @NotBlank String tenantId) {
+    public Mono<HttpResponse<List<StockItemResponse>>> retrieveLowStock(HttpRequest<?> request, @Header(TENANT_HEADER) @NotBlank String tenantId,
+                                                                        @QueryValue @Nullable Integer limit, @QueryValue @Nullable String cursor) {
         log.info("[ACTION: RETRIEVE_LOW_STOCK] Received request for organisation: {}", tenantId);
 
-        return Mono.defer(() -> retrieveStockItemUseCase.lowStock(UUID.fromString(tenantId)).collectList());
+        return Mono.defer(() -> retrieveStockItemUseCase.lowStock(UUID.fromString(tenantId), PageRequest.of(limit, cursor))).map(page -> PageResponse.of(request, page));
     }
 
     /** Behavior Qualifier: {@code update}. Replaces name, unit and reorder level. */
