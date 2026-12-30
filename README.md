@@ -28,8 +28,8 @@ and `adjust` (ADR-030).
 |---|---|
 | initiate | `POST /consumable-inventory/v1/initiate` `{"sku":"toner-85a","name":"HP 85A toner","unit":"unit","reorderLevel":3,"initialQuantity":10}` |
 | retrieve | `GET /consumable-inventory/v1/{id}/retrieve` |
-| retrieve (collection) | `GET /consumable-inventory/v1/retrieve?status=&sku=` (by SKU) |
-| low-stock/retrieve | `GET /consumable-inventory/v1/low-stock/retrieve` (ACTIVE items at or under their reorder level) |
+| retrieve (collection) | `GET /consumable-inventory/v1/retrieve?status=&sku=`: comes in parts, by SKU, 100 at a time and at most 500 with `limit`, the address of the next one in the `Link` header (kit ADR-018) |
+| low-stock/retrieve | `GET /consumable-inventory/v1/low-stock/retrieve` (ACTIVE items at or under their reorder level): comes in parts, by SKU, 100 at a time and at most 500 with `limit`, the address of the next one in the `Link` header (kit ADR-018) |
 | update | `PUT /consumable-inventory/v1/{id}/update` `{"name":"...","unit":"...","reorderLevel":5}` |
 | movement/receive | `PUT /consumable-inventory/v1/{id}/movement/receive` `{"quantity":5,"reason":"delivery"}` |
 | movement/issue | `PUT /consumable-inventory/v1/{id}/movement/issue` `{"quantity":2,"reason":"printer 3F"}` |

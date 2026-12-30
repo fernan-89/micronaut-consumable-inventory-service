@@ -18,6 +18,8 @@ import com.thinklab.domain.model.StockItem.StockStatus;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.StockItemDocument;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.StockItemDocument.StockItemPersistenceMapper;
 import com.thinklab.kit.data.ServiceDatabase;
+import com.thinklab.kit.page.Page;
+import com.thinklab.kit.page.PageRequest;
 import org.bson.BsonDocument;
 import org.bson.BsonObjectId;
 import org.bson.codecs.configuration.CodecRegistries;
@@ -40,6 +42,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Answers.RETURNS_SELF;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
@@ -83,7 +86,7 @@ class StockItemMongoRepositoryAdapterTest {
     }
 
     private FindPublisher<StockItemDocument> streaming() {
-        FindPublisher<StockItemDocument> publisher = mock(FindPublisher.class);
+        FindPublisher<StockItemDocument> publisher = mock(FindPublisher.class, RETURNS_SELF);
         when(collection.find(any(Bson.class))).thenReturn(publisher);
         when(publisher.sort(any(Bson.class))).thenReturn(publisher);
         doAnswer(invocation -> {
@@ -122,7 +125,7 @@ class StockItemMongoRepositoryAdapterTest {
     @Test
     @DisplayName("findById maps the document back, or completes empty")
     void findById() {
-        FindPublisher<StockItemDocument> publisher = mock(FindPublisher.class);
+        FindPublisher<StockItemDocument> publisher = mock(FindPublisher.class, RETURNS_SELF);
         when(collection.find(any(Bson.class))).thenReturn(publisher);
         when(publisher.first()).thenReturn(Mono.just(StockItemPersistenceMapper.toDocument(item))).thenReturn(Mono.empty());
 
@@ -135,9 +138,9 @@ class StockItemMongoRepositoryAdapterTest {
     void findAll() {
         streaming();
 
-        StepVerifier.create(adapter.findAll(tenant, StockStatus.ACTIVE, " toner ")).expectNextCount(1).verifyComplete();
-        StepVerifier.create(adapter.findAll(tenant, null, null)).expectNextCount(1).verifyComplete();
-        StepVerifier.create(adapter.findAll(tenant, null, " ")).expectNextCount(1).verifyComplete();
+        StepVerifier.create(adapter.findAll(tenant, StockStatus.ACTIVE, " toner ", PageRequest.first()).flatMapIterable(Page::items)).expectNextCount(1).verifyComplete();
+        StepVerifier.create(adapter.findAll(tenant, null, null, PageRequest.first()).flatMapIterable(Page::items)).expectNextCount(1).verifyComplete();
+        StepVerifier.create(adapter.findAll(tenant, null, " ", PageRequest.first()).flatMapIterable(Page::items)).expectNextCount(1).verifyComplete();
 
         ArgumentCaptor<Bson> filters = ArgumentCaptor.forClass(Bson.class);
         verify(collection, times(3)).find(filters.capture());
@@ -153,7 +156,7 @@ class StockItemMongoRepositoryAdapterTest {
     void findLowStock() {
         streaming();
 
-        StepVerifier.create(adapter.findLowStock(tenant)).expectNextCount(1).verifyComplete();
+        StepVerifier.create(adapter.findLowStock(tenant, PageRequest.first()).flatMapIterable(Page::items)).expectNextCount(1).verifyComplete();
 
         ArgumentCaptor<Bson> filter = ArgumentCaptor.forClass(Bson.class);
         verify(collection).find(filter.capture());

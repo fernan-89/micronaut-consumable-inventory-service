@@ -12,6 +12,8 @@ import com.thinklab.domain.model.StockItem;
 import com.thinklab.domain.model.StockItem.StockStatus;
 import com.thinklab.domain.repository.StockItemRepository;
 import com.thinklab.kit.domain.HashServicePort;
+import com.thinklab.kit.page.Page;
+import com.thinklab.kit.page.PageRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -19,10 +21,10 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
+import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -207,18 +209,18 @@ class StockUseCasesTest {
         StockItem stocked = item(5);
         stocked.issue(3, "job", EXECUTOR);
         when(repository.findById(id, org)).thenReturn(Mono.just(stocked));
-        when(repository.findAll(org, null, null)).thenReturn(Flux.just(stocked));
-        when(repository.findAll(org, StockStatus.DISCONTINUED, "TONER")).thenReturn(Flux.empty());
-        when(repository.findLowStock(org)).thenReturn(Flux.just(stocked));
+        when(repository.findAll(org, null, null, PageRequest.first())).thenReturn(Mono.just(new Page<>(List.of(stocked), null)));
+        when(repository.findAll(org, StockStatus.DISCONTINUED, "TONER", PageRequest.first())).thenReturn(Mono.just(new Page<>(List.of(), null)));
+        when(repository.findLowStock(org, PageRequest.first())).thenReturn(Mono.just(new Page<>(List.of(stocked), null)));
 
         StepVerifier.create(useCase.byId(id, org)).assertNext(r -> {
             assertEquals(2, r.onHand());
             assertEquals(true, r.belowReorderLevel());
         }).verifyComplete();
         StepVerifier.create(useCase.byId(id, foreign)).expectError(StockItemNotFoundException.class).verify();
-        StepVerifier.create(useCase.all(org, null, null)).expectNextCount(1).verifyComplete();
-        StepVerifier.create(useCase.all(org, StockStatus.DISCONTINUED, "TONER")).verifyComplete();
-        StepVerifier.create(useCase.lowStock(org)).expectNextCount(1).verifyComplete();
+        StepVerifier.create(useCase.all(org, null, null, PageRequest.first()).flatMapIterable(Page::items)).expectNextCount(1).verifyComplete();
+        StepVerifier.create(useCase.all(org, StockStatus.DISCONTINUED, "TONER", PageRequest.first()).flatMapIterable(Page::items)).verifyComplete();
+        StepVerifier.create(useCase.lowStock(org, PageRequest.first()).flatMapIterable(Page::items)).expectNextCount(1).verifyComplete();
         StepVerifier.create(useCase.history(id, org)).assertNext(history -> {
             assertEquals(2, history.size());
             assertEquals("ISSUED", history.get(0).action());

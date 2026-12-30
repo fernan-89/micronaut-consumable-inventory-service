@@ -2,7 +2,6 @@ package com.thinklab.infrastructure.adapter.out.persistence.repository;
 
 import com.mongodb.client.model.Filters;
 import com.mongodb.client.model.PushOptions;
-import com.mongodb.client.model.Sorts;
 import com.mongodb.client.model.Updates;
 import com.mongodb.reactivestreams.client.MongoCollection;
 import com.thinklab.domain.exception.DuplicateStockItemException;
@@ -15,12 +14,15 @@ import com.thinklab.domain.repository.StockItemRepository;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.StockEntryDocument;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.StockItemDocument;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.StockItemDocument.StockItemPersistenceMapper;
+import com.thinklab.kit.data.ListOrder;
 import com.thinklab.kit.data.MongoFailures;
+import com.thinklab.kit.data.MongoPages;
 import com.thinklab.kit.data.ServiceDatabase;
+import com.thinklab.kit.page.Page;
+import com.thinklab.kit.page.PageRequest;
 import jakarta.inject.Singleton;
 import org.bson.Document;
 import org.bson.conversions.Bson;
-import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.time.Instant;
@@ -40,6 +42,7 @@ import java.util.UUID;
 public class StockItemMongoRepositoryAdapter implements StockItemRepository {
 
     static final String COLLECTION_NAME = "stock_items";
+    static final ListOrder<StockItemDocument> BY_SKU = ListOrder.ascending("sku", StockItemDocument::getSku, StockItemDocument::getId);
     private final ServiceDatabase database;
 
     public StockItemMongoRepositoryAdapter(ServiceDatabase database) {
@@ -64,7 +67,7 @@ public class StockItemMongoRepositoryAdapter implements StockItemRepository {
     }
 
     @Override
-    public Flux<StockItem> findAll(UUID organisationId, StockStatus status, String sku) {
+    public Mono<Page<StockItem>> findAll(UUID organisationId, StockStatus status, String sku, PageRequest part) {
         List<Bson> filters = new ArrayList<>();
         filters.add(Filters.eq("organisationId", organisationId));
         if (status != null) {
@@ -73,16 +76,16 @@ public class StockItemMongoRepositoryAdapter implements StockItemRepository {
         if (sku != null && !sku.isBlank()) {
             filters.add(Filters.eq("sku", sku.trim().toUpperCase(Locale.ROOT)));
         }
-        return Flux.from(collection().find(Filters.and(filters)).sort(Sorts.ascending("sku"))).map(StockItemPersistenceMapper::toDomain);
+        return MongoPages.read(collection(), Filters.and(filters), BY_SKU, part, "history").map(page -> page.map(StockItemPersistenceMapper::toDomain));
     }
 
     @Override
-    public Flux<StockItem> findLowStock(UUID organisationId) {
+    public Mono<Page<StockItem>> findLowStock(UUID organisationId, PageRequest part) {
         Bson filter = Filters.and(
                 Filters.eq("organisationId", organisationId),
                 Filters.eq("status", StockStatus.ACTIVE.name()),
                 Filters.expr(new Document("$lte", List.of("$onHand", "$reorderLevel"))));
-        return Flux.from(collection().find(filter).sort(Sorts.ascending("sku"))).map(StockItemPersistenceMapper::toDomain);
+        return MongoPages.read(collection(), filter, BY_SKU, part, "history").map(page -> page.map(StockItemPersistenceMapper::toDomain));
     }
 
     @Override

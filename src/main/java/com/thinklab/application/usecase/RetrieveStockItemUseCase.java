@@ -5,8 +5,9 @@ import com.thinklab.application.dto.response.StockItemResponse;
 import com.thinklab.application.mapper.StockItemMapper;
 import com.thinklab.domain.model.StockItem.StockStatus;
 import com.thinklab.domain.repository.StockItemRepository;
+import com.thinklab.kit.page.Page;
+import com.thinklab.kit.page.PageRequest;
 import jakarta.inject.Singleton;
-import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.util.List;
@@ -28,12 +29,12 @@ public class RetrieveStockItemUseCase {
         return stockItemLookup.owned(id, organisationId).map(StockItemMapper::toResponse);
     }
 
-    public Flux<StockItemResponse> all(UUID organisationId, StockStatus status, String sku) {
-        return stockItemRepository.findAll(organisationId, status, sku).map(StockItemMapper::toResponse);
+    public Mono<Page<StockItemResponse>> all(UUID organisationId, StockStatus status, String sku, PageRequest part) {
+        return stockItemRepository.findAll(organisationId, status, sku, part).map(page -> page.map(StockItemMapper::toResponse));
     }
 
-    public Flux<StockItemResponse> lowStock(UUID organisationId) {
-        return stockItemRepository.findLowStock(organisationId).map(StockItemMapper::toResponse);
+    public Mono<Page<StockItemResponse>> lowStock(UUID organisationId, PageRequest part) {
+        return stockItemRepository.findLowStock(organisationId, part).map(page -> page.map(StockItemMapper::toResponse));
     }
 
     /** The item's recent history, newest first. */

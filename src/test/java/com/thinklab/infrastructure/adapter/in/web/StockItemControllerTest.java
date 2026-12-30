@@ -15,6 +15,10 @@ import com.thinklab.domain.exception.DuplicateStockItemException;
 import com.thinklab.domain.exception.InsufficientStockException;
 import com.thinklab.domain.exception.StockItemNotFoundException;
 import com.thinklab.domain.model.StockItem.StockStatus;
+import com.thinklab.kit.page.Page;
+import com.thinklab.kit.page.PageRequest;
+import io.micronaut.http.HttpRequest;
+import io.micronaut.http.HttpResponse;
 import io.micronaut.http.HttpStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -23,7 +27,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
@@ -81,13 +84,13 @@ class StockItemControllerTest {
     @Test
     @DisplayName("retrieve lists the tenant's items, optionally by status and SKU, and the low-stock ones")
     void lists() {
-        when(retrieveStockItemUseCase.all(org, null, null)).thenReturn(Flux.just(sample));
-        when(retrieveStockItemUseCase.all(org, StockStatus.ACTIVE, "TONER")).thenReturn(Flux.empty());
-        when(retrieveStockItemUseCase.lowStock(org)).thenReturn(Flux.just(sample));
+        when(retrieveStockItemUseCase.all(org, null, null, PageRequest.first())).thenReturn(Mono.just(new Page<>(List.of(sample), null)));
+        when(retrieveStockItemUseCase.all(org, StockStatus.ACTIVE, "TONER", PageRequest.first())).thenReturn(Mono.just(new Page<>(List.of(), null)));
+        when(retrieveStockItemUseCase.lowStock(org, PageRequest.first())).thenReturn(Mono.just(new Page<>(List.of(sample), null)));
 
-        StepVerifier.create(controller.retrieveAll(org.toString(), null, null)).assertNext(list -> assertEquals(1, list.size())).verifyComplete();
-        StepVerifier.create(controller.retrieveAll(org.toString(), StockStatus.ACTIVE, "TONER")).assertNext(list -> assertEquals(0, list.size())).verifyComplete();
-        StepVerifier.create(controller.retrieveLowStock(org.toString())).assertNext(list -> assertEquals(1, list.size())).verifyComplete();
+        StepVerifier.create(controller.retrieveAll(HttpRequest.GET("/"), org.toString(), null, null, null, null).map(HttpResponse::body)).assertNext(list -> assertEquals(1, list.size())).verifyComplete();
+        StepVerifier.create(controller.retrieveAll(HttpRequest.GET("/"), org.toString(), StockStatus.ACTIVE, "TONER", null, null).map(HttpResponse::body)).assertNext(list -> assertEquals(0, list.size())).verifyComplete();
+        StepVerifier.create(controller.retrieveLowStock(HttpRequest.GET("/"), org.toString(), null, null).map(HttpResponse::body)).assertNext(list -> assertEquals(1, list.size())).verifyComplete();
     }
 
     @Test
